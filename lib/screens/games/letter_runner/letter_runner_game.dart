@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -23,13 +24,22 @@ class _RoadItem {
   });
 
   int lane;
-  double depth; // 1 = ufuk (uzak), 0 = oyuncu hizası
+  double depth;
   final _RoadKind kind;
   final CollectToken? token;
   bool consumed = false;
+  double pop = 1;
 }
 
-/// Pseudo-3D 3 şeritli harf koşusu — vanishing point + depth scale.
+class _FxParticle {
+  _FxParticle(this.pos, this.vel, this.color, this.life);
+  Offset pos;
+  Offset vel;
+  Color color;
+  double life;
+}
+
+/// Pseudo-3D 3 şeritli harf koşusu — vanishing point + juice (gerçek WebGL değil).
 class LetterRunnerGame extends FlameGame
     with TapCallbacks, KeyboardEvents, HorizontalDragDetector {
   LetterRunnerGame({
@@ -37,12 +47,14 @@ class LetterRunnerGame extends FlameGame
     required this.onMiss,
     required this.onSyllableDone,
     required this.onNeedGameOver,
+    required this.onStreak,
   });
 
   final void Function({
     required int score,
     required int combo,
     required int lives,
+    required int wave,
     required SyllableTarget target,
     required int stepIndex,
   }) onHud;
@@ -50,22 +62,29 @@ class LetterRunnerGame extends FlameGame
   final VoidCallback onMiss;
   final VoidCallback onSyllableDone;
   final VoidCallback onNeedGameOver;
+  final VoidCallback onStreak;
 
   final _rng = Random();
-  int lane = 1; // 0..2
+  int lane = 1;
+  double _laneX = 1;
   int score = 0;
   int combo = 0;
   int lives = 3;
+  int wave = 1;
   bool halted = false;
   bool _gameOverSent = false;
+  double missPulse = 0;
+  double collectFlash = 0;
 
   late SyllableTarget target;
   int stepIndex = 0;
 
   final List<_RoadItem> _items = [];
+  final List<_FxParticle> _fx = [];
   double _spawnTimer = 0;
-  double _speed = 0.32; // depth units / sn
+  double _speed = 0.38;
   double _scroll = 0;
+  double _playerBounce = 0;
 
   static const maxLives = 3;
 
@@ -76,27 +95,40 @@ class LetterRunnerGame extends FlameGame
   Future<void> onLoad() async {
     _pickTarget();
     _notifyHud();
+    // İlk saniyeler dolu hissetsin
+    for (var i = 0; i < 3; i++) {
+      _spawn(depth: 0.55 + i * 0.18);
+    }
   }
 
   void resetRun() {
     lane = 1;
+    _laneX = 1;
     score = 0;
     combo = 0;
     lives = maxLives;
+    wave = 1;
     halted = false;
     _gameOverSent = false;
+    missPulse = 0;
+    collectFlash = 0;
     _items.clear();
+    _fx.clear();
     _spawnTimer = 0;
-    _speed = 0.32;
+    _speed = 0.38;
     _scroll = 0;
     stepIndex = 0;
     _pickTarget();
+    for (var i = 0; i < 3; i++) {
+      _spawn(depth: 0.55 + i * 0.18);
+    }
     _notifyHud();
   }
 
   void _pickTarget() {
     final list = SyllableTargets.all;
-    target = list[_rng.nextInt(list.length)];
+    final pool = min(list.length, 5 + wave);
+    target = list[_rng.nextInt(pool.clamp(1, list.length))];
     stepIndex = 0;
   }
 
@@ -104,6 +136,7 @@ class LetterRunnerGame extends FlameGame
         score: score,
         combo: combo,
         lives: lives,
+        wave: wave,
         target: target,
         stepIndex: stepIndex,
       );
@@ -164,16 +197,30 @@ class LetterRunnerGame extends FlameGame
   @override
   void update(double dt) {
     super.update(dt);
+    _laneX += (lane - _laneX) * (1 - exp(-14 * dt));
+    _playerBounce += dt * 10;
+    missPulse = (missPulse - dt * 3).clamp(0, 1);
+    collectFlash = (collectFlash - dt * 2.5).clamp(0, 1);
+
+    for (final p in _fx) {
+      p.life -= dt;
+      p.pos += p.vel * dt;
+      p.vel = Offset(p.vel.dx * 0.98, p.vel.dy + 420 * dt);
+    }
+    _fx.removeWhere((p) => p.life <= 0);
+
     if (halted) return;
 
-    _scroll += dt * _speed * 2.2;
-    _speed = (0.32 + score * 0.00035).clamp(0.32, 0.72);
+    _scroll += dt * _speed * 2.4;
+    _speed = (0.38 + score * 0.0004 + wave * 0.018).clamp(0.38, 0.85);
 
     for (final it in _items) {
       it.depth -= _speed * dt;
+      if (it.pop > 1) {
+        it.pop = (it.pop - dt * 4).clamp(1, 1.6);
+      }
     }
 
-    // Çarpışma / toplama (oyuncu depth ≈ 0.08)
     for (final it in _items) {
       if (it.consumed) continue;
       if (it.depth > 0.14 || it.depth < -0.02) continue;
@@ -191,13 +238,27 @@ class LetterRunnerGame extends FlameGame
     _spawnTimer -= dt;
     if (_spawnTimer <= 0) {
       _spawn();
-      _spawnTimer = (0.55 - score * 0.0008).clamp(0.28, 0.55);
+      _spawnTimer = (0.48 - wave * 0.02 - score * 0.0005).clamp(0.22, 0.48);
+    }
+  }
+
+  void _burst(Offset at, Color c) {
+    for (var i = 0; i < 12; i++) {
+      final a = _rng.nextDouble() * pi * 2;
+      final sp = 80 + _rng.nextDouble() * 160;
+      _fx.add(_FxParticle(
+        at,
+        Offset(cos(a) * sp, sin(a) * sp - 40),
+        c,
+        0.35 + _rng.nextDouble() * 0.25,
+      ));
     }
   }
 
   void _hitMiss() {
     lives--;
     combo = 0;
+    missPulse = 1;
     onMiss();
     _notifyHud();
     if (lives <= 0) {
@@ -212,11 +273,17 @@ class LetterRunnerGame extends FlameGame
   void _collect(CollectToken token) {
     if (token.matches(_needed)) {
       combo++;
-      score += 20 + combo * 4;
+      score += 22 + combo * 5;
       stepIndex++;
+      collectFlash = 1;
+      final pos = _project(lane.toDouble(), 0.08);
+      _burst(pos, GamePalette.accentGold);
+      if (combo == 4 || combo == 8) onStreak();
       if (stepIndex >= target.steps.length) {
-        score += 80;
+        score += 90 + wave * 12;
+        wave++;
         onSyllableDone();
+        _burst(pos, GamePalette.accentLime);
         _pickTarget();
       }
       _notifyHud();
@@ -225,33 +292,31 @@ class LetterRunnerGame extends FlameGame
     }
   }
 
-  void _spawn() {
+  void _spawn({double depth = 1.05}) {
     final lanePick = _rng.nextInt(3);
     final roll = _rng.nextDouble();
 
-    if (roll < 0.28) {
-      // Engel (yumuşak çalı / taş — şiddet yok)
+    if (roll < 0.26) {
       _items.add(_RoadItem(
         lane: lanePick,
-        depth: 1.05,
+        depth: depth,
         kind: _RoadKind.obstacle,
       ));
       return;
     }
 
-    // %55 doğru token, %45 yanlış decoy
     CollectToken token;
-    if (_rng.nextDouble() < 0.55) {
+    if (_rng.nextDouble() < 0.58) {
       token = _needed;
     } else {
       token = _randomDecoy();
     }
     _items.add(_RoadItem(
       lane: lanePick,
-      depth: 1.05,
+      depth: depth,
       kind: _RoadKind.collect,
       token: token,
-    ));
+    )..pop = 1.15);
   }
 
   CollectToken _randomDecoy() {
@@ -267,9 +332,7 @@ class LetterRunnerGame extends FlameGame
     return CollectToken.madd('ا');
   }
 
-  // ── Perspektif projeksiyon ──
-
-  Offset _project(int laneIdx, double depth) {
+  Offset _project(double laneIdx, double depth) {
     final w = size.x;
     final h = size.y;
     final t = depth.clamp(0.0, 1.0);
@@ -295,7 +358,6 @@ class LetterRunnerGame extends FlameGame
     final w = size.x;
     final h = size.y;
 
-    // Gökyüzü + zemin
     final sky = Paint()
       ..shader = ui.Gradient.linear(
         Offset.zero,
@@ -303,6 +365,19 @@ class LetterRunnerGame extends FlameGame
         const [Color(0xFF7EC8E3), Color(0xFFE8F6FF)],
       );
     canvas.drawRect(Offset.zero & Size(w, h), sky);
+
+    // Parallax hills
+    for (var i = 0; i < 5; i++) {
+      final x = ((i * 90.0 + _scroll * 40) % (w + 120)) - 60;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x, h * 0.48),
+          width: 100,
+          height: 40,
+        ),
+        Paint()..color = const Color(0xFF81C784).withOpacity(0.55),
+      );
+    }
 
     final ground = Paint()
       ..shader = ui.Gradient.linear(
@@ -315,6 +390,27 @@ class LetterRunnerGame extends FlameGame
     _drawRoad(canvas);
     _drawItems(canvas);
     _drawPlayer(canvas);
+
+    for (final p in _fx) {
+      canvas.drawCircle(
+        p.pos,
+        4 * p.life.clamp(0.1, 1),
+        Paint()..color = p.color.withOpacity(p.life.clamp(0, 1)),
+      );
+    }
+
+    if (missPulse > 0) {
+      canvas.drawRect(
+        Offset.zero & Size(w, h),
+        Paint()..color = Colors.red.withOpacity(0.22 * missPulse),
+      );
+    }
+    if (collectFlash > 0) {
+      canvas.drawRect(
+        Offset.zero & Size(w, h),
+        Paint()..color = GamePalette.accentGold.withOpacity(0.14 * collectFlash),
+      );
+    }
   }
 
   void _drawRoad(Canvas canvas) {
@@ -331,15 +427,7 @@ class LetterRunnerGame extends FlameGame
       Paint()..color = const Color(0xFF8D6E63).withOpacity(0.92),
     );
 
-    // Şerit çizgileri (parallax kaydırma)
     for (final laneEdge in [0.5, 1.5]) {
-      final dashes = <Offset>[];
-      for (var d = 0.0; d <= 1.0; d += 0.08) {
-        final depth = (d + (_scroll % 0.08)) % 1.05;
-        if (depth > 1) continue;
-        dashes.add(_project(laneEdge.round().clamp(0, 2), depth));
-      }
-      // Basit şerit: sol/sağ ara çizgi
       final pFar = _projectLaneEdge(laneEdge, 1);
       final pNear = _projectLaneEdge(laneEdge, 0);
       canvas.drawLine(
@@ -352,15 +440,14 @@ class LetterRunnerGame extends FlameGame
       );
     }
 
-    // Yanıp sönen şerit noktaları (hareket hissi)
-    for (var i = 0; i < 12; i++) {
-      final depth = ((i / 12) + (_scroll % 1)) % 1.0;
+    for (var i = 0; i < 14; i++) {
+      final depth = ((i / 14) + (_scroll % 1)) % 1.0;
       final mid = _project(1, depth);
       final s = 2.0 + 4 * (1 - depth);
       canvas.drawCircle(
         mid,
         s,
-        Paint()..color = Colors.white.withOpacity(0.25 * (1 - depth)),
+        Paint()..color = Colors.white.withOpacity(0.28 * (1 - depth)),
       );
     }
   }
@@ -385,8 +472,8 @@ class LetterRunnerGame extends FlameGame
 
     for (final it in sorted) {
       if (it.consumed) continue;
-      final pos = _project(it.lane, it.depth);
-      final scale = _scaleAt(it.depth);
+      final pos = _project(it.lane.toDouble(), it.depth);
+      final scale = _scaleAt(it.depth) * it.pop;
       if (it.kind == _RoadKind.obstacle) {
         final r = 18 * scale;
         canvas.drawOval(
@@ -400,8 +487,7 @@ class LetterRunnerGame extends FlameGame
         );
       } else {
         final r = 22 * scale;
-        final isNeeded =
-            it.token != null && it.token!.matches(_needed);
+        final isNeeded = it.token != null && it.token!.matches(_needed);
         canvas.drawCircle(
           pos,
           r,
@@ -434,21 +520,22 @@ class LetterRunnerGame extends FlameGame
   }
 
   void _drawPlayer(Canvas canvas) {
-    final pos = _project(lane, 0.06);
+    final pos = _project(_laneX, 0.06);
+    final bob = sin(_playerBounce) * 3;
+    final p = pos.translate(0, bob);
     final body = Paint()..color = GamePalette.accentCyan;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: pos, width: 46, height: 58),
+        Rect.fromCenter(center: p, width: 46, height: 58),
         const Radius.circular(14),
       ),
       body,
     );
     canvas.drawCircle(
-      pos.translate(0, -28),
+      p.translate(0, -28),
       16,
       Paint()..color = const Color(0xFFFFE0B2),
     );
-    // Yıldız rozeti
     final star = TextPainter(
       text: const TextSpan(
         text: '★',
@@ -456,6 +543,6 @@ class LetterRunnerGame extends FlameGame
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    star.paint(canvas, pos - Offset(star.width / 2, 8));
+    star.paint(canvas, p - Offset(star.width / 2, 8));
   }
 }

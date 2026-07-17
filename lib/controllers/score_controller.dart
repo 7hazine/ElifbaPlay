@@ -25,6 +25,7 @@ abstract final class GameIds {
   static const letterFlappy = 'letter_flappy';
   static const letterMatch3 = 'letter_match3';
   static const letterRunner = 'letter_runner';
+  static const letter3dRunner = 'letter_3d_runner';
   static const letterQuest = 'letter_quest';
   static const letterRhythm = 'letter_rhythm';
 }

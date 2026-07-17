@@ -7,25 +7,15 @@ import '../../core/theme/game_palette.dart';
 import '../../widgets/daily_quest_card.dart';
 import '../../widgets/game_over_dialog.dart';
 import '../../widgets/mascot.dart';
-import 'balloon_pop/balloon_pop_screen.dart';
 import 'bubble_pop/bubble_pop_screen.dart';
-import 'echo_chain/echo_chain_screen.dart';
 import 'fruit_catch/fruit_catch_screen.dart';
+import 'letter_3d_runner/letter_3d_runner_screen.dart';
 import 'letter_flappy/letter_flappy_screen.dart';
 import 'letter_match3/letter_match3_screen.dart';
 import 'letter_quest/letter_quest_screen.dart';
 import 'letter_rhythm/letter_rhythm_screen.dart';
 import 'letter_runner/letter_runner_screen.dart';
-import 'letter_sort/letter_sort_screen.dart';
-import 'letter_train/letter_train_screen.dart';
-import 'lucky_wheel/lucky_wheel_screen.dart';
-import 'memory_match/memory_match_screen.dart';
 import 'mole_whack/mole_whack_screen.dart';
-import 'ra_rush/ra_rush_screen.dart';
-import 'star_path/star_path_screen.dart';
-import 'syllable/syllable_builder_screen.dart';
-import 'treasure/treasure_map_screen.dart';
-import 'vowel_target/vowel_target_screen.dart';
 
 Future<void> _openGame(
   BuildContext context,
@@ -40,8 +30,7 @@ Future<void> _openGame(
   await Navigator.of(context).push(MaterialPageRoute(builder: builder));
 }
 
-/// Uygulamanın açılış ana sayfası — selamlama, enerji durumu, afiş,
-/// öne çıkan oyun ve görselli oyun kartları.
+/// Açılış hub — yalnızca güçlü / polished oyunlar (max ~9 kart).
 class GamesHubScreen extends ConsumerWidget {
   const GamesHubScreen({super.key});
 
@@ -50,29 +39,49 @@ class GamesHubScreen extends ConsumerWidget {
     final score = ref.watch(scoreProvider);
     final energy = ref.watch(energyProvider);
 
-    // Block Blast yok — öne çıkan: pseudo-3D Harf Koşusu.
     final featured = _GameDef(
-      id: GameIds.letterRunner,
-      title: 'Harf Koşusu',
-      subtitle: '3 şerit · hece topla · engelden kaç',
-      icon: Icons.directions_run_rounded,
-      gradient: const [Color(0xFFFF9F43), Color(0xFFFF6B9D)],
-      builder: (_) => const LetterRunnerScreen(),
-      badge: 'YENİ · 3D HİSSİ',
-      image: 'assets/images/game_runner.png',
+      id: GameIds.letter3dRunner,
+      title: '3D Hece Koşusu',
+      subtitle: 'Gerçek 3D · 3 şerit · hece topla',
+      icon: Icons.view_in_ar_rounded,
+      gradient: const [Color(0xFF5B8CFF), Color(0xFF00BCD4)],
+      builder: (_) => const Letter3dRunnerScreen(),
+      badge: 'YENİ · 3D · MACERA',
+      image: 'assets/images/game_3d_runner.png',
     );
 
+    // Premium grid — çocuk ilk ekranda sadece güçlü oyunları görsün.
     final games = <_GameDef>[
       featured,
       _GameDef(
+        id: GameIds.letterRunner,
+        title: 'Harf Koşusu',
+        subtitle: 'Perspektif şerit · combo · dalga',
+        icon: Icons.directions_run_rounded,
+        gradient: const [Color(0xFFFF9F43), Color(0xFFFF6B9D)],
+        builder: (_) => const LetterRunnerScreen(),
+        badge: 'KOŞU',
+        image: 'assets/images/game_runner.png',
+      ),
+      _GameDef(
         id: GameIds.letterQuest,
         title: 'Hece Avı',
-        subtitle: 'Harfleri sırayla topla · hece tamamla',
+        subtitle: 'Zaman baskısı · dalga · sırayla topla',
         icon: Icons.explore_rounded,
         gradient: const [Color(0xFF00BCD4), Color(0xFF26A69A)],
         builder: (_) => const LetterQuestScreen(),
         badge: 'MACERA',
-        image: 'assets/images/game_quest.png',
+        image: 'assets/images/game_quest_pro.png',
+      ),
+      _GameDef(
+        id: GameIds.moleWhack,
+        title: 'Köstebek Harf',
+        subtitle: 'Hızlı refleks · bounce · dalga',
+        icon: Icons.sports_esports_rounded,
+        gradient: const [Color(0xFF7CFF6B), Color(0xFF2ECB70)],
+        builder: (_) => const MoleWhackScreen(),
+        badge: 'TEMPO',
+        image: 'assets/images/game_mole.png',
       ),
       _GameDef(
         id: GameIds.letterRhythm,
@@ -84,13 +93,13 @@ class GamesHubScreen extends ConsumerWidget {
         image: 'assets/images/game_rhythm.png',
       ),
       _GameDef(
-        id: GameIds.moleWhack,
-        title: 'Köstebek Harf',
-        subtitle: 'Doğru harfe hızla dokun',
-        icon: Icons.sports_esports_rounded,
-        gradient: const [Color(0xFF7CFF6B), Color(0xFF2ECB70)],
-        builder: (_) => const MoleWhackScreen(),
-        image: 'assets/images/game_mole.png',
+        id: GameIds.letterMatch3,
+        title: 'Harf Eşle',
+        subtitle: '3\'lü eşleştir · combo zinciri',
+        icon: Icons.grid_on_rounded,
+        gradient: const [Color(0xFFFF9F43), Color(0xFFFF6B9D)],
+        builder: (_) => const LetterMatch3Screen(),
+        image: 'assets/images/game_match3.png',
       ),
       _GameDef(
         id: GameIds.letterFlappy,
@@ -100,15 +109,6 @@ class GamesHubScreen extends ConsumerWidget {
         gradient: const [Color(0xFF4DE1FF), Color(0xFF5B8CFF)],
         builder: (_) => const LetterFlappyScreen(),
         image: 'assets/images/game_flappy.png',
-      ),
-      _GameDef(
-        id: GameIds.letterMatch3,
-        title: 'Harf Eşle',
-        subtitle: '3\'lü harf eşleştir · combo',
-        icon: Icons.grid_on_rounded,
-        gradient: const [Color(0xFFFF9F43), Color(0xFFFF6B9D)],
-        builder: (_) => const LetterMatch3Screen(),
-        image: 'assets/images/game_match3.png',
       ),
       _GameDef(
         id: GameIds.bubblePop,
@@ -128,100 +128,6 @@ class GamesHubScreen extends ConsumerWidget {
         builder: (_) => const FruitCatchScreen(),
         image: 'assets/images/game_fruits.png',
       ),
-      _GameDef(
-        id: GameIds.letterTrain,
-        title: 'Harf Treni',
-        subtitle: 'Eksik vagonu tamamla',
-        icon: Icons.train_rounded,
-        gradient: const [Color(0xFFFF6B9D), Color(0xFFFF9F43)],
-        builder: (_) => const LetterTrainScreen(),
-      ),
-      _GameDef(
-        id: GameIds.luckyWheel,
-        title: 'Şanslı Çark',
-        subtitle: 'Çevir, bil, bonus kap',
-        icon: Icons.donut_large_rounded,
-        gradient: const [Color(0xFFFFD54F), Color(0xFFFF6B9D)],
-        builder: (_) => const LuckyWheelScreen(),
-        image: 'assets/images/game_wheel.png',
-      ),
-      _GameDef(
-        id: GameIds.raRush,
-        title: 'Ra Rush',
-        subtitle: 'Ra ince mi kalın mı?',
-        icon: Icons.bolt_rounded,
-        gradient: const [Color(0xFFB388FF), Color(0xFFFF6B9D)],
-        builder: (_) => const RaRushScreen(),
-      ),
-      _GameDef(
-        id: GameIds.echoChain,
-        title: 'Echo Zinciri',
-        subtitle: 'Duyduğun sırayı tekrarla',
-        icon: Icons.podcasts_rounded,
-        gradient: const [Color(0xFFFFD54F), Color(0xFFFF9F43)],
-        builder: (_) => const EchoChainScreen(),
-      ),
-      _GameDef(
-        id: GameIds.syllableBuilder,
-        title: 'Hece Ustası',
-        subtitle: 'Harf + hareke hecesini seç',
-        icon: Icons.auto_stories_rounded,
-        gradient: const [Color(0xFF7CFF6B), Color(0xFF4DE1FF)],
-        builder: (_) => const SyllableBuilderScreen(),
-      ),
-      _GameDef(
-        id: GameIds.memory,
-        title: 'Hafıza',
-        subtitle: 'Harf çiftlerini eşleştir',
-        icon: Icons.psychology_alt_rounded,
-        gradient: const [Color(0xFF5B8CFF), Color(0xFF4DE1FF)],
-        builder: (_) => const MemoryMatchScreen(),
-      ),
-    ];
-
-    // Rahat / ikincil oyunlar
-    final calmGames = <_GameDef>[
-      _GameDef(
-        id: GameIds.letterSort,
-        title: 'Harf Sırala',
-        subtitle: 'İnce / Kalın kutularına ayır',
-        icon: Icons.filter_alt_rounded,
-        gradient: const [Color(0xFF4DE1FF), Color(0xFF5B8CFF)],
-        builder: (_) => const LetterSortScreen(),
-      ),
-      _GameDef(
-        id: GameIds.treasureMap,
-        title: 'Hazine Haritası',
-        subtitle: 'Gizli harfi bul',
-        icon: Icons.explore_rounded,
-        gradient: const [Color(0xFFFFD54F), Color(0xFF7CFF6B)],
-        builder: (_) => const TreasureMapScreen(),
-        image: 'assets/images/game_treasure.png',
-      ),
-      _GameDef(
-        id: GameIds.vowelTarget,
-        title: 'Hareke Hedef',
-        subtitle: 'Doğru harekeye dokun',
-        icon: Icons.ads_click_rounded,
-        gradient: const [Color(0xFFFF6B9D), Color(0xFFB388FF)],
-        builder: (_) => const VowelTargetScreen(),
-      ),
-      _GameDef(
-        id: GameIds.balloon,
-        title: 'Ses Balonu',
-        subtitle: 'Duyulan harfin balonunu seç',
-        icon: Icons.record_voice_over_rounded,
-        gradient: const [Color(0xFF7CFF6B), Color(0xFF4DE1FF)],
-        builder: (_) => const BalloonPopScreen(),
-      ),
-      _GameDef(
-        id: GameIds.starPath,
-        title: 'Yıldız Yolu',
-        subtitle: 'Sırayla harfleri aç',
-        icon: Icons.stars_rounded,
-        gradient: const [Color(0xFFFFD54F), Color(0xFFFF9F43)],
-        builder: (_) => const StarPathScreen(),
-      ),
     ];
 
     return Container(
@@ -239,7 +145,7 @@ class GamesHubScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           const DailyQuestCard(),
           const SizedBox(height: 14),
-          _HeroBanner(gameCount: games.length + calmGames.length),
+          _HeroBanner(gameCount: games.length),
           const SizedBox(height: 18),
           Row(
             children: [
@@ -248,8 +154,8 @@ class GamesHubScreen extends ConsumerWidget {
                 style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
               ),
               const SizedBox(width: 8),
-              Icon(Icons.local_fire_department_rounded,
-                  color: Colors.orange.shade600, size: 22),
+              Icon(Icons.view_in_ar_rounded,
+                  color: Colors.blue.shade600, size: 22),
             ],
           ),
           const SizedBox(height: 10),
@@ -259,12 +165,12 @@ class GamesHubScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
           const Text(
-            'Maceracı Oyunlar',
+            'Arena',
             style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
           ),
           const SizedBox(height: 4),
           Text(
-            '${games.length} oyun · skor · combo · 3 hata = can düşer',
+            '${games.length - 1} güçlü oyun · skor · combo · 3 hak',
             style: TextStyle(
               fontWeight: FontWeight.w600,
               color: GamePalette.bgTop.withOpacity(0.55),
@@ -283,37 +189,6 @@ class GamesHubScreen extends ConsumerWidget {
             ),
             itemBuilder: (context, i) {
               final g = games[i + 1];
-              return g.image != null
-                  ? _ImageGameTile(game: g, best: score.bestOf(g.id))
-                  : _GameTile(game: g, best: score.bestOf(g.id));
-            },
-          ),
-          const SizedBox(height: 18),
-          const Text(
-            'Rahat Oyunlar',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Sakin tempo · pratik için',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: GamePalette.bgTop.withOpacity(0.55),
-            ),
-          ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: calmGames.length,
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 240,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.92,
-            ),
-            itemBuilder: (context, i) {
-              final g = calmGames[i];
               return g.image != null
                   ? _ImageGameTile(game: g, best: score.bestOf(g.id))
                   : _GameTile(game: g, best: score.bestOf(g.id));
@@ -469,7 +344,7 @@ class _HeroBanner extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '$gameCount eğlenceli oyunla harfleri öğren',
+                    '$gameCount premium oyun · gerçek 3D dahil',
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.9),
                       fontWeight: FontWeight.w700,
@@ -501,7 +376,7 @@ class _FeaturedCard extends ConsumerWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
           child: SizedBox(
-            height: 160,
+            height: 168,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -520,7 +395,7 @@ class _FeaturedCard extends ConsumerWidget {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.black.withOpacity(0.1),
-                        Colors.black.withOpacity(0.65),
+                        Colors.black.withOpacity(0.68),
                       ],
                     ),
                   ),
@@ -638,6 +513,26 @@ class _ImageGameTile extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (game.badge != null)
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: GamePalette.accentGold,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      game.badge!,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
