@@ -1,0 +1,2 @@
+# Empty placeholder — replace with real MP3 files (see README.md).
+# Kept so asset registration does not fail on empty directories.
